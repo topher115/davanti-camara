@@ -341,7 +341,15 @@ function conectar() {
     mostrar(b.dataset.pestana);
   });
   $("cfg-guardar").onclick = async () => {
-    escribir(CLAVES.url, $("cfg-url").value.trim());
+    const url = $("cfg-url").value.trim();
+    if (!url.startsWith("https://script.google.com/") || !url.endsWith("/exec")) {
+      avisar("Falta la dirección de Google: pega la que empieza con https://script.google.com/ "
+             + "y termina en /exec.", "error");
+      $("cfg-url").focus();
+      return;
+    }
+    if (!$("cfg-clave").value.trim()) { avisar("Falta la clave del equipo.", "error"); return; }
+    escribir(CLAVES.url, url);
     escribir(CLAVES.clave, $("cfg-clave").value.trim());
     try { await cargarConocidas(); avisar("✅ Conectada con Google.", "bien"); mostrar("reconocer"); }
     catch (e) { avisar(e.message, "error"); }
