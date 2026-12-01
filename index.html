@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Davanti Cámara</title>
+<meta name="theme-color" content="#293d48">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Davanti Cámara">
+<style>
+  :root { --fondo:#f4f5f6; --tarjeta:#fff; --texto:#1d2a31; --suave:#5d6b73; --marca:#293d48;
+          --acento:#e6aa3c; --ok:#2e7d32; --mal:#c62828; --borde:#dde2e5; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:17px; }
+  header { background:var(--marca); color:#fff; padding:14px 16px calc(10px) 16px;
+           padding-top: calc(14px + env(safe-area-inset-top)); }
+  header h1 { margin:0; font-size:20px; }
+  nav { display:flex; gap:6px; margin-top:10px; }
+  nav button { flex:1; border:0; border-radius:10px; padding:10px 4px; font-size:15px;
+               background:rgba(255,255,255,.12); color:#fff; }
+  nav button.activo { background:#fff; color:var(--marca); font-weight:600; }
+  main { padding:16px; max-width:560px; margin:0 auto; padding-bottom:40px; }
+  .tarjeta { background:var(--tarjeta); border:1px solid var(--borde); border-radius:14px;
+             padding:14px; margin-bottom:14px; }
+  .camara { position:relative; background:#000; border-radius:14px; overflow:hidden;
+            aspect-ratio: 3/4; }
+  .camara video, .camara img { width:100%; height:100%; object-fit:cover; display:block; }
+  .boton { display:block; width:100%; border:0; border-radius:12px; padding:15px; font-size:18px;
+           font-weight:600; background:var(--marca); color:#fff; margin-top:12px; }
+  .boton.acento { background:var(--acento); color:#1d2a31; }
+  .boton.suave { background:#e9edef; color:var(--texto); font-weight:500; }
+  .boton:disabled { opacity:.5; }
+  .disparador { position:absolute; left:50%; bottom:16px; transform:translateX(-50%);
+                width:72px; height:72px; border-radius:50%; border:5px solid #fff;
+                background:rgba(255,255,255,.35); }
+  .disparador:active { background:#fff; }
+  .contador { position:absolute; top:10px; right:10px; background:rgba(0,0,0,.6); color:#fff;
+              padding:6px 10px; border-radius:20px; font-size:15px; }
+  label { display:block; font-size:15px; color:var(--suave); margin:10px 0 4px; }
+  input[type=text], input[type=password], input[type=url], select {
+    width:100%; padding:12px; font-size:17px; border:1px solid var(--borde); border-radius:10px;
+    background:#fff; color:var(--texto); }
+  .resultado { display:flex; align-items:center; gap:10px; padding:10px 0;
+               border-bottom:1px solid var(--borde); }
+  .resultado:last-child { border-bottom:0; }
+  .resultado .nombre { flex:1; font-size:18px; }
+  .resultado.primero .nombre { font-size:24px; font-weight:700; }
+  .barra { height:8px; background:#e9edef; border-radius:4px; overflow:hidden; margin-top:4px; }
+  .barra div { height:100%; background:var(--ok); }
+  .pct { color:var(--suave); font-variant-numeric: tabular-nums; }
+  .aviso { padding:10px 12px; border-radius:10px; background:#fff4d6; margin:10px 0; font-size:15px; }
+  .error { background:#fde7e7; color:var(--mal); }
+  .bien { background:#e6f4ea; color:var(--ok); }
+  .fila { display:flex; justify-content:space-between; align-items:center; padding:10px 0;
+          border-bottom:1px solid var(--borde); }
+  .fila:last-child { border-bottom:0; }
+  .chico { font-size:14px; color:var(--suave); }
+  .miniaturas { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+  .miniaturas img { width:44px; height:44px; object-fit:cover; border-radius:6px; }
+  .oculto { display:none !important; }
+  a { color: var(--marca); }
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 Davanti Cámara</h1>
+  <nav>
+    <button data-pestana="reconocer" class="activo">🔍 Reconocer</button>
+    <button data-pestana="ensenar">📸 Enseñar</button>
+    <button data-pestana="disenos">📋 Diseños</button>
+  </nav>
+</header>
+<main>
+  <div id="estado" class="aviso oculto"></div>
+
+  <!-- Configuración (la primera vez) -->
+  <section id="p-config" class="oculto">
+    <div class="tarjeta">
+      <h2 style="margin-top:0">Configurar</h2>
+      <p class="chico">Pide a quien administra la app el <b>link para el equipo</b> y ábrelo en
+        este celular: se configura solo. O escribe aquí la dirección y la clave.</p>
+      <label for="cfg-url">Dirección de Google (termina en /exec)</label>
+      <input id="cfg-url" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+      <label for="cfg-clave">Clave del equipo</label>
+      <input id="cfg-clave" type="password" autocomplete="off">
+      <button class="boton" id="cfg-guardar">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Reconocer -->
+  <section id="p-reconocer">
+    <div class="camara" id="r-camara">
+      <video id="r-video" playsinline muted autoplay></video>
+      <img id="r-foto" class="oculto" alt="Foto">
+      <button class="disparador" id="r-disparar" aria-label="Sacar foto"></button>
+    </div>
+    <button class="boton suave" id="r-galeria">🖼️ Elegir una foto de la galería</button>
+    <input type="file" id="r-archivo" accept="image/*" class="oculto">
+    <div class="tarjeta oculto" id="r-resultados" style="margin-top:14px"></div>
+    <button class="boton suave oculto" id="r-otra">📷 Sacar otra</button>
+  </section>
+
+  <!-- Enseñar -->
+  <section id="p-ensenar" class="oculto">
+    <div class="tarjeta">
+      <label for="e-diseno" style="margin-top:0">¿Qué diseño es?</label>
+      <input id="e-diseno" type="text" list="e-lista" placeholder="Ej: Pamplona, Clásica gris…">
+      <datalist id="e-lista"></datalist>
+      <p class="chico">Saca unas 30 a 50 fotos: de frente, en ángulo, de cerca, de lejos, en la mesa,
+        en la mano, con distinta luz.</p>
+    </div>
+    <div class="camara" id="e-camara">
+      <video id="e-video" playsinline muted autoplay></video>
+      <span class="contador" id="e-contador">0 fotos</span>
+      <button class="disparador" id="e-disparar" aria-label="Sacar foto"></button>
+    </div>
+    <button class="boton suave" id="e-galeria">🖼️ Agregar fotos de la galería</button>
+    <input type="file" id="e-archivo" accept="image/*" multiple class="oculto">
+    <div class="miniaturas" id="e-miniaturas"></div>
+    <button class="boton acento" id="e-guardar" disabled>💾 Guardar fotos</button>
+    <button class="boton suave" id="e-borrar-tanda" disabled>Descartar estas fotos</button>
+  </section>
+
+  <!-- Diseños -->
+  <section id="p-disenos" class="oculto">
+    <div class="tarjeta">
+      <h2 style="margin-top:0">Diseños que conoce</h2>
+      <div id="d-lista" class="chico">Cargando…</div>
+      <button class="boton suave" id="d-actualizar">🔄 Actualizar</button>
+    </div>
+    <div class="tarjeta">
+      <h2 style="margin-top:0">Equipo</h2>
+      <p class="chico">Comparte este link con tu equipo: al abrirlo, la app queda configurada en su
+        celular.</p>
+      <button class="boton" id="d-compartir">🔗 Copiar link para el equipo</button>
+      <button class="boton suave" id="d-config">⚙️ Cambiar configuración</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
